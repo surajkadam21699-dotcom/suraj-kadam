@@ -62,11 +62,15 @@ def test_instagram_stays_open_when_only_youtube_is_set_up():
     assert upload.platforms_to_do({"youtube": {"status": "done"}}, CONFIG) == ["instagram"]
 
 
-@pytest.mark.parametrize("token", ["", "4/0Axyz", "ya29.xyz"])
+@pytest.mark.parametrize("token", ["", "4/0Axyz", "ya29.xyz", "GOCSPX-xyz", "xyz", '"1//xyz"', "1//xyz abc"])
 def test_wrong_google_value_is_named_without_showing_it(token):
     with pytest.raises(upload.NotPosted) as caught:
         upload.check_refresh_token(token)
     assert "xyz" not in str(caught.value)
+
+
+def test_refresh_token_with_the_right_form_is_accepted():
+    upload.check_refresh_token("1//0gAbc-_def")
 
 
 def test_errors_do_not_contain_tokens():
