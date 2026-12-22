@@ -63,7 +63,8 @@ Instagram tokens last about 60 days. Generate a new one and replace the secret b
 
 1. Open [Upload videos](https://github.com/surajkadam21699-dotcom/suraj-kadam/actions/workflows/upload-videos.yml),
    select **Run workflow** and leave "Test the setup without posting" ticked. It signs in to
-   both accounts and lists what it would post.
+   your accounts and lists what it would post. Until `INSTAGRAM_TOKEN` exists, it covers
+   YouTube only, and Instagram posts for the same videos follow once the token is added.
 2. When that passes, add the
    [repository variable](https://github.com/surajkadam21699-dotcom/suraj-kadam/settings/variables/actions)
    `UPLOADS_ON` with the value `true`. To pause uploads, change it to `false`.

@@ -83,17 +83,38 @@ def instagram_caption(row):
 # --- Google -----------------------------------------------------------------
 
 
+def secret(name):
+    """Read a secret, ignoring spaces or line breaks picked up when it was pasted."""
+    return os.environ.get(name, "").strip()
+
+
+def check_refresh_token(token):
+    """Name the usual mix-ups on the OAuth Playground page, without showing the value."""
+    if not token:
+        raise NotPosted("GOOGLE_REFRESH_TOKEN is missing")
+    if token.startswith("4/"):
+        raise NotPosted("GOOGLE_REFRESH_TOKEN holds the authorization code, not the refresh token")
+    if token.startswith("ya29."):
+        raise NotPosted("GOOGLE_REFRESH_TOKEN holds the access token, not the refresh token")
+
+
 def google_session():
+    check_refresh_token(secret("GOOGLE_REFRESH_TOKEN"))
     response = requests.post(
         "https://oauth2.googleapis.com/token",
         data={
-            "client_id": os.environ["GOOGLE_CLIENT_ID"],
-            "client_secret": os.environ["GOOGLE_CLIENT_SECRET"],
-            "refresh_token": os.environ["GOOGLE_REFRESH_TOKEN"],
+            "client_id": secret("GOOGLE_CLIENT_ID"),
+            "client_secret": secret("GOOGLE_CLIENT_SECRET"),
+            "refresh_token": secret("GOOGLE_REFRESH_TOKEN"),
             "grant_type": "refresh_token",
         },
         timeout=TIMEOUT,
     )
+    if response.status_code == 400 and "invalid_grant" in response.text:
+        raise NotPosted(
+            "Google rejected GOOGLE_REFRESH_TOKEN. Create a new one with the same client ID and "
+            "secret that are saved here, and copy the whole value."
+        )
     session = requests.Session()
     token = check(response, "Google sign-in")["access_token"]
     session.headers["Authorization"] = f"Bearer {token}"
@@ -278,7 +299,7 @@ class GitHub:
 
 def instagram_account(config):
     session = requests.Session()
-    session.headers["Authorization"] = f"Bearer {os.environ['INSTAGRAM_TOKEN']}"
+    session.headers["Authorization"] = f"Bearer {secret('INSTAGRAM_TOKEN')}"
     me = check(
         session.get(f"{INSTAGRAM}/me", params={"fields": "user_id,username"}, timeout=TIMEOUT),
         "Instagram sign-in",
@@ -334,10 +355,10 @@ def post_instagram(account, github, path, row):
 # --- main -------------------------------------------------------------------
 
 
-def platforms_to_do(entry, config):
+def platforms_to_do(entry, config, platforms=("youtube", "instagram")):
     """Skip a platform that is done, may already be public, or failed too often."""
     todo = []
-    for platform in ("youtube", "instagram"):
+    for platform in platforms:
         record = entry.get(platform, {})
         status = record.get("status")
         if status is None or (status == "failed" and record["attempts"] < config["max_attempts"]):
@@ -370,19 +391,26 @@ def post(platform, action, name, state, save):
 def run(config, check_only=False):
     google = google_session()
     check_youtube_channel(google, config)
-    account = instagram_account(config)
+    print("YouTube: signed in to the right channel.")
+    platforms, account = ["youtube"], None
+    if secret("INSTAGRAM_TOKEN"):
+        account = instagram_account(config)
+        platforms.append("instagram")
+        print("Instagram: signed in to the right account.")
+    else:
+        print("Instagram: not set up yet, so this run covers YouTube only.")
     parent = find_folder(google, config["parent_folder"])
     ready = find_folder(google, config["ready_folder"], parent)
     captions = load_captions(google, parent)
     videos = drive_list(google, f"'{ready}' in parents and mimeType contains 'video/'")
     github = GitHub()
     state = github.load_state()
-    print(f"Signed in to both accounts. {len(videos)} video(s) in '{config['ready_folder']}'.")
+    print(f"Drive: {len(videos)} video(s) in '{config['ready_folder']}'.")
 
     ok, handled = True, 0
     for item in videos:
         name = item["name"]
-        todo = platforms_to_do(state.get(name, {}), config)
+        todo = platforms_to_do(state.get(name, {}), config, platforms)
         if name in config["never_post"] or not todo:
             continue
         if name not in captions:
