@@ -96,6 +96,15 @@ def check_refresh_token(token):
         raise NotPosted("GOOGLE_REFRESH_TOKEN holds the authorization code, not the refresh token")
     if token.startswith("ya29."):
         raise NotPosted("GOOGLE_REFRESH_TOKEN holds the access token, not the refresh token")
+    if token.startswith("GOCSPX-"):
+        raise NotPosted("GOOGLE_REFRESH_TOKEN holds the client secret, not the refresh token")
+    if token.endswith(".apps.googleusercontent.com"):
+        raise NotPosted("GOOGLE_REFRESH_TOKEN holds the client ID, not the refresh token")
+    if not token.startswith("1//") or re.search(r"[\s\"'{},:]", token):
+        raise NotPosted(
+            "GOOGLE_REFRESH_TOKEN does not look like a refresh token. It should start with 1// "
+            "and have no spaces, quotes or other text around it"
+        )
 
 
 def google_session():
@@ -112,7 +121,7 @@ def google_session():
     )
     if response.status_code == 400 and "invalid_grant" in response.text:
         raise NotPosted(
-            "Google rejected GOOGLE_REFRESH_TOKEN. Create a new one with the same client ID and "
+            "GOOGLE_REFRESH_TOKEN has the right form, but Google rejected it. Create a new one with the same client ID and "
             "secret that are saved here, and copy the whole value."
         )
     session = requests.Session()
