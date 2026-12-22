@@ -1,0 +1,12 @@
+{
+  "ready_folder": "Ready to post",
+  "parent_folder": "Fact videos",
+  "youtube_channel_id": "UCk3KJxZZoEFk95KmMEi15tg",
+  "instagram_username": "brainbytes_in",
+  "youtube_privacy": "public",
+  "youtube_category_id": "27",
+  "made_for_kids_prefix": "kids-",
+  "max_videos_per_run": 1,
+  "max_attempts": 3,
+  "never_post": ["mahabharata-dice-game_facts.mp4"]
+}
