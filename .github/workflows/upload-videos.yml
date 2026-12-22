@@ -1,0 +1,40 @@
+name: Upload videos
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      check_only:
+        description: Test the setup without posting
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: upload-videos
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    # Scheduled runs start only after the repository variable UPLOADS_ON is set to true.
+    if: github.event_name == 'workflow_dispatch' || vars.UPLOADS_ON == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r uploader/requirements.txt
+      - run: python uploader/upload.py ${{ inputs.check_only && '--check' || '' }}
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+          INSTAGRAM_TOKEN: ${{ secrets.INSTAGRAM_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
